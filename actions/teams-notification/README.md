@@ -10,7 +10,7 @@ Same trigger points as `slack-notification` — typically run in parallel with i
 
 | Name | Required | Default | Description |
 |---|---|---|---|
-| `webhook-url` | yes | — | Teams incoming webhook URL |
+| `webhook-url` | no | `""` | Teams incoming webhook URL. Empty = skip silently (no-op) — safe to wire up unconditionally in a pipeline where the webhook is optionally configured |
 | `status` | yes | — | `success` \| `failure` \| `warning` \| `info` |
 | `title` | yes | — | Message title |
 | `message` | no | `""` | Message body |
@@ -65,6 +65,7 @@ Discord
 ## Troubleshooting
 
 - **Card renders but theme color is ignored**: some Teams clients don't render `themeColor` on `MessageCard` — this is a client limitation, not an action bug.
+- **Gating on whether a webhook is configured**: don't write `if: secrets.TEAMS_WEBHOOK_URL != ''` — GitHub Actions rejects the `secrets` context inside `if:` conditionals (`Unrecognized named-value: 'secrets'`). Instead, always invoke this action and pass the secret straight through to `webhook-url`; it no-ops when the value is empty.
 
 ## Security Notes
 

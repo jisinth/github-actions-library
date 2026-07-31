@@ -8,8 +8,9 @@ branding:
 
 inputs:
   webhook-url:
-    description: "Slack incoming webhook URL"
-    required: true
+    description: "Slack incoming webhook URL. Leave empty to skip sending (no-op) — useful when notifications are optionally configured by the caller."
+    required: false
+    default: ""
   status:
     description: "success | failure | warning | info"
     required: true
@@ -31,6 +32,10 @@ runs:
     - name: Send Slack message
       shell: bash
       run: |
+        if [[ -z "${{ inputs.webhook-url }}" ]]; then
+          echo "No webhook-url provided, skipping Slack notification."
+          exit 0
+        fi
         case "${{ inputs.status }}" in
           success) COLOR="#2eb886" ;;
           failure) COLOR="#e01e5a" ;;

@@ -8,8 +8,9 @@ branding:
 
 inputs:
   webhook-url:
-    description: "Teams incoming webhook URL (Workflows app connector)"
-    required: true
+    description: "Teams incoming webhook URL (Workflows app connector). Leave empty to skip sending (no-op) — useful when notifications are optionally configured by the caller."
+    required: false
+    default: ""
   status:
     description: "success | failure | warning | info"
     required: true
@@ -27,6 +28,10 @@ runs:
     - name: Send Teams message
       shell: bash
       run: |
+        if [[ -z "${{ inputs.webhook-url }}" ]]; then
+          echo "No webhook-url provided, skipping Teams notification."
+          exit 0
+        fi
         case "${{ inputs.status }}" in
           success) COLOR="2EB886" ;;
           failure) COLOR="E01E5A" ;;

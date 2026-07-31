@@ -87,7 +87,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: jisinth/github-actions-library/actions/slack-notification@v1
-        if: secrets.slack-webhook-url != ''
         with:
           webhook-url: ${{ secrets.slack-webhook-url }}
           status: ${{ needs.deploy.result == 'success' && 'success' || 'failure' }}

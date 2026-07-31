@@ -11,10 +11,6 @@ on:
         type: boolean
         required: false
         default: false
-      slack-webhook-configured:
-        type: boolean
-        required: false
-        default: false
     secrets:
       slack-webhook-url:
         required: false
@@ -36,8 +32,7 @@ jobs:
           prerelease: ${{ inputs.prerelease }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - if: inputs.slack-webhook-configured
-        uses: jisinth/github-actions-library/actions/slack-notification@v1
+      - uses: jisinth/github-actions-library/actions/slack-notification@v1
         with:
           webhook-url: ${{ secrets.slack-webhook-url }}
           status: success

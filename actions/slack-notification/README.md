@@ -10,7 +10,7 @@ Designed for the end of a CI/CD pipeline (`workflows/cd.yml`, `workflows/release
 
 | Name | Required | Default | Description |
 |---|---|---|---|
-| `webhook-url` | yes | — | Slack incoming webhook URL |
+| `webhook-url` | no | `""` | Slack incoming webhook URL. Empty = skip silently (no-op) — safe to wire up unconditionally in a pipeline where the webhook is optionally configured |
 | `status` | yes | — | `success` \| `failure` \| `warning` \| `info` (controls attachment color) |
 | `title` | yes | — | Message title |
 | `message` | no | `""` | Message body |
@@ -68,6 +68,7 @@ See [`example.yaml`](example.yaml).
 ## Troubleshooting
 
 - **Message posts but fields are empty**: confirm `github.repository`/`github.ref_name` context is available (not overridden by a matrix `strategy` renaming context).
+- **Gating on whether a webhook is configured**: don't write `if: secrets.SLACK_WEBHOOK_URL != ''` — GitHub Actions rejects the `secrets` context inside `if:` conditionals (`Unrecognized named-value: 'secrets'`). Instead, always invoke this action and pass the secret straight through to `webhook-url`; it no-ops when the value is empty.
 
 ## Security Notes
 
