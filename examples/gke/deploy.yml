@@ -1,0 +1,28 @@
+# Full example: build, push to GHCR, deploy to an existing GKE cluster.
+name: Deploy to GKE
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+  packages: write
+
+jobs:
+  cd:
+    uses: jisinth/github-actions-library/.github/workflows/cd.yml@v1
+    with:
+      image-name: my-app
+      registry: ghcr
+      cluster-type: gke
+      cluster-name: my-gke-cluster
+      namespace: production
+      deployment: my-app
+      container: my-app
+      health-check-url: https://my-app.internal/healthz
+    secrets:
+      gcp-workload-identity-provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      gcp-service-account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}

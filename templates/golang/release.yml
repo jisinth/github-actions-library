@@ -1,0 +1,16 @@
+# Copy to .github/workflows/release.yml in your Go repo.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: jisinth/github-actions-library/.github/workflows/release.yml@v1
+    with:
+      assets: |
+        dist/*.tar.gz

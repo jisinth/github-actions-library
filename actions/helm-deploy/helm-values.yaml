@@ -1,0 +1,27 @@
+# Example values file consumed by actions/helm-deploy's `values-file` input.
+replicaCount: 2
+
+image:
+  repository: ghcr.io/org/my-app
+  tag: latest
+  pullPolicy: IfNotPresent
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10

@@ -1,0 +1,117 @@
+name: "Terraform"
+description: "Format, validate, plan, and apply Terraform across AWS, Azure, and GCP"
+author: "jisinth"
+
+branding:
+  icon: "cloud"
+  color: "purple"
+
+inputs:
+  working-directory:
+    description: "Directory containing the Terraform root module"
+    required: false
+    default: "."
+  command:
+    description: "fmt | validate | plan | apply"
+    required: true
+  terraform-version:
+    description: "Terraform version; defaults to the pinned version in terraform-version.txt"
+    required: false
+    default: ""
+  var-file:
+    description: "Path to a .tfvars file"
+    required: false
+    default: ""
+  backend-config:
+    description: "Path to a backend config file (terraform init -backend-config=...)"
+    required: false
+    default: ""
+  apply:
+    description: "Actually run 'terraform apply' when command=apply (safety gate; false = plan only)"
+    required: false
+    default: "false"
+  post-plan-comment:
+    description: "Post the plan output as a PR comment"
+    required: false
+    default: "true"
+
+outputs:
+  plan-exitcode:
+    description: "Exit code from 'terraform plan -detailed-exitcode' (0=no changes, 2=changes present)"
+    value: ${{ steps.plan.outputs.exitcode }}
+  fmt-outcome:
+    description: "Outcome of the fmt check"
+    value: ${{ steps.fmt.outcome }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Resolve Terraform version
+      id: version
+      shell: bash
+      run: |
+        if [[ -n "${{ inputs.terraform-version }}" ]]; then
+          echo "version=${{ inputs.terraform-version }}" >> "$GITHUB_OUTPUT"
+        else
+          echo "version=$(cat "${{ github.action_path }}/terraform-version.txt")" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+      with:
+        terraform_version: ${{ steps.version.outputs.version }}
+
+    - name: Terraform fmt
+      id: fmt
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: terraform fmt -check -recursive
+
+    - name: Terraform init
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        if [[ -n "${{ inputs.backend-config }}" ]]; then
+          terraform init -backend-config="${{ inputs.backend-config }}"
+        else
+          terraform init
+        fi
+
+    - name: Terraform validate
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: terraform validate -no-color
+
+    - name: Terraform plan
+      id: plan
+      if: inputs.command == 'plan' || inputs.command == 'apply'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        set +e
+        if [[ -n "${{ inputs.var-file }}" ]]; then
+          terraform plan -no-color -detailed-exitcode -var-file="${{ inputs.var-file }}" -out=tfplan
+        else
+          terraform plan -no-color -detailed-exitcode -out=tfplan
+        fi
+        echo "exitcode=$?" >> "$GITHUB_OUTPUT"
+
+    - name: Comment plan on PR
+      if: (inputs.command == 'plan' || inputs.command == 'apply') && inputs.post-plan-comment == 'true' && github.event_name == 'pull_request'
+      uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+      with:
+        script: |
+          const fs = require('fs');
+          const body = `#### Terraform Plan\n\`\`\`\nExit code: ${{ steps.plan.outputs.exitcode }} (0=no changes, 2=changes present)\n\`\`\``;
+          github.rest.issues.createComment({
+            issue_number: context.issue.number,
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            body,
+          });
+
+    - name: Terraform apply
+      if: inputs.command == 'apply' && inputs.apply == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: terraform apply -auto-approve tfplan

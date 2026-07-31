@@ -1,0 +1,15 @@
+# Copy to .github/workflows/ci.yml in your .NET repo.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    uses: jisinth/github-actions-library/.github/workflows/ci.yml@v1
+    with:
+      runtime: dotnet
+      runtime-version: "8.0.x"
+      test-command: dotnet test --collect:"XPlat Code Coverage"

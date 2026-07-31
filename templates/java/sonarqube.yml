@@ -1,0 +1,32 @@
+# Copy to .github/workflows/sonarqube.yml in your Java repo.
+name: SonarQube
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: maven
+
+      - run: mvn -B verify
+
+      - uses: jisinth/github-actions-library/actions/sonarqube@v1
+        with:
+          project-key: my-org_my-java-app
+          organization: my-org
+          sonar-token: ${{ secrets.SONAR_TOKEN }}

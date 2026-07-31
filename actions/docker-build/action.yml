@@ -1,0 +1,140 @@
+name: "Docker Build"
+description: "Build, tag, scan, and push a Docker image to Docker Hub, GHCR, ACR, or ECR"
+author: "jisinth"
+
+branding:
+  icon: "package"
+  color: "blue"
+
+inputs:
+  image-name:
+    description: "Image name without registry prefix (e.g. my-app)"
+    required: true
+  registry:
+    description: "Target registry: dockerhub | ghcr | acr | ecr"
+    required: true
+  registry-url:
+    description: "Registry hostname (required for acr/ecr, e.g. myregistry.azurecr.io or 123456789012.dkr.ecr.us-east-1.amazonaws.com)"
+    required: false
+    default: ""
+  username:
+    description: "Registry username (not required for ecr, which uses AWS credentials)"
+    required: false
+    default: ""
+  password:
+    description: "Registry password or token"
+    required: false
+    default: ""
+  tags:
+    description: "Comma-separated extra tags in addition to the git SHA and 'latest' on default branch"
+    required: false
+    default: ""
+  dockerfile:
+    description: "Path to the Dockerfile"
+    required: false
+    default: "./Dockerfile"
+  context:
+    description: "Build context path"
+    required: false
+    default: "."
+  build-args:
+    description: "Newline-separated build args (KEY=VALUE)"
+    required: false
+    default: ""
+  push:
+    description: "Push the image after building"
+    required: false
+    default: "true"
+  scan:
+    description: "Run a Trivy scan on the built image before pushing"
+    required: false
+    default: "true"
+  fail-on-critical:
+    description: "Fail the build if the Trivy scan finds CRITICAL vulnerabilities"
+    required: false
+    default: "true"
+  platforms:
+    description: "Comma-separated target platforms for buildx (e.g. linux/amd64,linux/arm64)"
+    required: false
+    default: "linux/amd64"
+
+outputs:
+  image-ref:
+    description: "Fully qualified image reference including the primary tag"
+    value: ${{ steps.meta.outputs.image-ref }}
+  digest:
+    description: "Digest of the pushed image"
+    value: ${{ steps.build.outputs.digest }}
+  tags:
+    description: "All tags applied to the image, newline-separated"
+    value: ${{ steps.meta.outputs.tags }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up QEMU
+      uses: docker/setup-qemu-action@49b3bc8e6bdd4a60e6116a5414239cba5943d3cf # v3.2.0
+      with:
+        platforms: ${{ inputs.platforms }}
+
+    - name: Set up Buildx
+      uses: docker/setup-buildx-action@c47758b77c9736f4b2ef4073d4d51994fabfe349 # v3.7.1
+
+    - name: Resolve image metadata
+      id: meta
+      shell: bash
+      run: |
+        "${{ github.action_path }}/scripts/resolve-tags.sh"
+      env:
+        IMAGE_NAME: ${{ inputs.image-name }}
+        REGISTRY: ${{ inputs.registry }}
+        REGISTRY_URL: ${{ inputs.registry-url }}
+        EXTRA_TAGS: ${{ inputs.tags }}
+
+    - name: Log in to registry
+      # For registry: acr, log in beforehand with `az acr login` and leave
+      # username/password unset here — ACR has no credential auto-detection.
+      # For registry: ecr, leave username/password unset after aws-login and
+      # docker/login-action will resolve credentials via the AWS SDK chain.
+      if: inputs.push == 'true' && inputs.registry != 'acr'
+      uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
+      with:
+        registry: ${{ steps.meta.outputs.registry-host }}
+        username: ${{ inputs.username }}
+        password: ${{ inputs.password }}
+
+    - name: Build image
+      id: build
+      uses: docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75 # v6.9.0
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        platforms: ${{ inputs.platforms }}
+        push: false
+        load: true
+        tags: ${{ steps.meta.outputs.tags-csv }}
+        build-args: ${{ inputs.build-args }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+
+    - name: Scan image
+      if: inputs.scan == 'true'
+      uses: aquasecurity/trivy-action@0.28.0
+      with:
+        image-ref: ${{ steps.meta.outputs.image-ref }}
+        format: table
+        exit-code: ${{ inputs.fail-on-critical == 'true' && '1' || '0' }}
+        severity: CRITICAL,HIGH
+
+    - name: Push image
+      if: inputs.push == 'true'
+      uses: docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75 # v6.9.0
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        platforms: ${{ inputs.platforms }}
+        push: true
+        tags: ${{ steps.meta.outputs.tags-csv }}
+        build-args: ${{ inputs.build-args }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max

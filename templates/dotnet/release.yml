@@ -1,0 +1,16 @@
+# Copy to .github/workflows/release.yml in your .NET repo.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: jisinth/github-actions-library/.github/workflows/release.yml@v1
+    with:
+      assets: |
+        artifacts/*.nupkg

@@ -1,0 +1,17 @@
+# Copy to .github/workflows/docker.yml in your Node.js repo.
+name: Docker
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    uses: jisinth/github-actions-library/.github/workflows/docker.yml@v1
+    with:
+      image-name: my-node-app
+      registry: ghcr

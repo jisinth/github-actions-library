@@ -1,0 +1,26 @@
+# Standalone example: build, scan, and push a Docker image without a Kubernetes deploy step.
+name: Build and push
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jisinth/github-actions-library/actions/docker-build@v1
+        with:
+          image-name: my-app
+          registry: ghcr
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+          # Push only on main; PRs build+scan but don't push.
+          push: ${{ github.ref == 'refs/heads/main' }}

@@ -1,0 +1,30 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# Node
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Java
+target/
+
+# Go
+/dist/
+
+# .NET
+bin/
+obj/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

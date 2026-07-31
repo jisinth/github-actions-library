@@ -1,0 +1,45 @@
+name: Release Automation
+
+on:
+  workflow_call:
+    inputs:
+      assets:
+        type: string
+        required: false
+        default: ""
+      prerelease:
+        type: boolean
+        required: false
+        default: false
+      slack-webhook-configured:
+        type: boolean
+        required: false
+        default: false
+    secrets:
+      slack-webhook-url:
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: release
+        uses: jisinth/github-actions-library/actions/release@v1
+        with:
+          assets: ${{ inputs.assets }}
+          prerelease: ${{ inputs.prerelease }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - if: inputs.slack-webhook-configured
+        uses: jisinth/github-actions-library/actions/slack-notification@v1
+        with:
+          webhook-url: ${{ secrets.slack-webhook-url }}
+          status: success
+          title: "Released ${{ github.ref_name }}"
+          message: ${{ steps.release.outputs.release-url }}

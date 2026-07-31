@@ -1,0 +1,88 @@
+name: Docker Build
+
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        type: string
+        required: true
+      registry:
+        description: "dockerhub | ghcr | acr | ecr"
+        type: string
+        required: true
+      registry-url:
+        type: string
+        required: false
+        default: ""
+      dockerfile:
+        type: string
+        required: false
+        default: "./Dockerfile"
+      context:
+        type: string
+        required: false
+        default: "."
+      platforms:
+        type: string
+        required: false
+        default: "linux/amd64"
+    secrets:
+      registry-username:
+        required: false
+      registry-password:
+        required: false
+      role-to-assume:
+        description: "Required when registry: ecr"
+        required: false
+      azure-client-id:
+        description: "Required when registry: acr"
+        required: false
+      azure-tenant-id:
+        required: false
+      azure-subscription-id:
+        required: false
+    outputs:
+      image-ref:
+        description: "Fully qualified image reference that was pushed"
+        value: ${{ jobs.build.outputs.image-ref }}
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      image-ref: ${{ steps.build.outputs.image-ref }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - if: inputs.registry == 'ecr'
+        uses: jisinth/github-actions-library/actions/aws-login@v1
+        with:
+          role-to-assume: ${{ secrets.role-to-assume }}
+          aws-region: us-east-1
+
+      - if: inputs.registry == 'acr'
+        uses: jisinth/github-actions-library/actions/azure-login@v1
+        with:
+          client-id: ${{ secrets.azure-client-id }}
+          tenant-id: ${{ secrets.azure-tenant-id }}
+          subscription-id: ${{ secrets.azure-subscription-id }}
+
+      - if: inputs.registry == 'acr'
+        run: az acr login --name "$(echo '${{ inputs.registry-url }}' | cut -d'.' -f1)"
+
+      - id: build
+        uses: jisinth/github-actions-library/actions/docker-build@v1
+        with:
+          image-name: ${{ inputs.image-name }}
+          registry: ${{ inputs.registry }}
+          registry-url: ${{ inputs.registry-url }}
+          dockerfile: ${{ inputs.dockerfile }}
+          context: ${{ inputs.context }}
+          platforms: ${{ inputs.platforms }}
+          username: ${{ secrets.registry-username || (inputs.registry == 'ghcr' && github.actor || '') }}
+          password: ${{ secrets.registry-password || (inputs.registry == 'ghcr' && secrets.GITHUB_TOKEN || '') }}

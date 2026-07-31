@@ -1,0 +1,16 @@
+# Copy to .github/workflows/ci.yml in your Go repo.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    uses: jisinth/github-actions-library/.github/workflows/ci.yml@v1
+    with:
+      runtime: go
+      runtime-version: "1.23"
+      lint-command: go vet ./...
+      test-command: go test ./... -coverprofile=coverage.xml

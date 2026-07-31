@@ -1,0 +1,25 @@
+name: Lint
+
+on:
+  workflow_call:
+    inputs:
+      lint-command:
+        type: string
+        required: true
+      working-directory:
+        type: string
+        required: false
+        default: "."
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ${{ inputs.lint-command }}

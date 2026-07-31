@@ -1,0 +1,102 @@
+name: Pull Request Validation
+
+on:
+  workflow_call:
+    inputs:
+      lint-command:
+        type: string
+        required: false
+        default: ""
+      test-command:
+        type: string
+        required: false
+        default: ""
+      runtime:
+        type: string
+        required: false
+        default: ""
+      runtime-version:
+        type: string
+        required: false
+        default: ""
+      terraform-working-directory:
+        type: string
+        required: false
+        default: ""
+      docker-image-name:
+        type: string
+        required: false
+        default: ""
+      docker-registry:
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+
+jobs:
+  lint-and-test:
+    if: inputs.runtime != ''
+    uses: jisinth/github-actions-library/.github/workflows/ci.yml@v1
+    with:
+      runtime: ${{ inputs.runtime }}
+      runtime-version: ${{ inputs.runtime-version }}
+      lint-command: ${{ inputs.lint-command }}
+      test-command: ${{ inputs.test-command }}
+
+  terraform-validate:
+    if: inputs.terraform-working-directory != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jisinth/github-actions-library/actions/terraform@v1
+        with:
+          working-directory: ${{ inputs.terraform-working-directory }}
+          command: plan
+          apply: false
+
+  docker-build:
+    if: inputs.docker-image-name != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jisinth/github-actions-library/actions/docker-build@v1
+        with:
+          image-name: ${{ inputs.docker-image-name }}
+          registry: ${{ inputs.docker-registry }}
+          push: "false"
+
+  security-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jisinth/github-actions-library/actions/trivy-scan@v1
+        with:
+          scan-type: fs
+          scan-path: .
+
+  merge-allowed:
+    needs: [lint-and-test, terraform-validate, docker-build, security-scan]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required jobs
+        run: |
+          for result in "${{ needs.lint-and-test.result }}" "${{ needs.terraform-validate.result }}" "${{ needs.docker-build.result }}" "${{ needs.security-scan.result }}"; do
+            if [[ "$result" == "failure" ]]; then
+              echo "::error::One or more required checks failed."
+              exit 1
+            fi
+          done
+          echo "All required checks passed or were skipped."

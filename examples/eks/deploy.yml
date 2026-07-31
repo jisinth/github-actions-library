@@ -1,0 +1,27 @@
+# Full example: build, push to ECR, deploy to an existing EKS cluster.
+name: Deploy to EKS
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+  packages: write
+
+jobs:
+  cd:
+    uses: jisinth/github-actions-library/.github/workflows/cd.yml@v1
+    with:
+      image-name: my-app
+      registry: ecr
+      cluster-type: eks
+      cluster-name: my-eks-cluster
+      namespace: production
+      deployment: my-app
+      container: my-app
+      health-check-url: https://my-app.internal/healthz
+    secrets:
+      role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+      slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}

@@ -1,0 +1,88 @@
+name: "Kubernetes Deploy"
+description: "Authenticate to a cluster, update the image, apply manifests, wait for rollout, health check, and roll back on failure"
+author: "jisinth"
+
+branding:
+  icon: "anchor"
+  color: "green"
+
+inputs:
+  cluster-type:
+    description: "aks | eks | gke"
+    required: true
+  cluster-name:
+    description: "Name of the target cluster"
+    required: true
+  namespace:
+    description: "Kubernetes namespace"
+    required: true
+  deployment:
+    description: "Name of the Deployment to update"
+    required: true
+  container:
+    description: "Name of the container within the Deployment to update"
+    required: true
+  image:
+    description: "Fully qualified image ref to deploy (e.g. from docker-build's image-ref output)"
+    required: true
+  manifests-path:
+    description: "Path to a directory or file of manifests to apply before the image update (optional)"
+    required: false
+    default: ""
+  rollout-timeout:
+    description: "Timeout for 'kubectl rollout status'"
+    required: false
+    default: "300s"
+  health-check-url:
+    description: "Optional URL to curl after rollout for an extra health check"
+    required: false
+    default: ""
+  auto-rollback:
+    description: "Automatically roll back the deployment if rollout or health check fails"
+    required: false
+    default: "true"
+
+outputs:
+  rollout-status:
+    description: "success | rolled-back | failed"
+    value: ${{ steps.rollout.outputs.status }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Apply manifests
+      if: inputs.manifests-path != ''
+      shell: bash
+      run: kubectl apply -f "${{ inputs.manifests-path }}" -n "${{ inputs.namespace }}"
+
+    - name: Deploy
+      id: deploy
+      shell: bash
+      run: |
+        "${{ github.action_path }}/deploy.sh"
+      env:
+        NAMESPACE: ${{ inputs.namespace }}
+        DEPLOYMENT: ${{ inputs.deployment }}
+        CONTAINER: ${{ inputs.container }}
+        IMAGE: ${{ inputs.image }}
+        ROLLOUT_TIMEOUT: ${{ inputs.rollout-timeout }}
+        HEALTH_CHECK_URL: ${{ inputs.health-check-url }}
+
+    - name: Rollback on failure
+      id: rollout
+      if: always()
+      shell: bash
+      run: |
+        if [[ "${{ steps.deploy.outcome }}" == "failure" && "${{ inputs.auto-rollback }}" == "true" ]]; then
+          "${{ github.action_path }}/rollback.sh"
+          echo "status=rolled-back" >> "$GITHUB_OUTPUT"
+          exit 1
+        elif [[ "${{ steps.deploy.outcome }}" == "failure" ]]; then
+          echo "status=failed" >> "$GITHUB_OUTPUT"
+          exit 1
+        else
+          echo "status=success" >> "$GITHUB_OUTPUT"
+        fi
+      env:
+        NAMESPACE: ${{ inputs.namespace }}
+        DEPLOYMENT: ${{ inputs.deployment }}

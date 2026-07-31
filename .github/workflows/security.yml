@@ -1,0 +1,33 @@
+name: Security
+
+on:
+  workflow_call:
+    inputs:
+      scan-type:
+        type: string
+        required: false
+        default: "fs"
+      scan-path:
+        type: string
+        required: false
+        default: "."
+      fail-on-findings:
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jisinth/github-actions-library/actions/trivy-scan@v1
+        with:
+          scan-type: ${{ inputs.scan-type }}
+          scan-path: ${{ inputs.scan-path }}
+          fail-on-findings: ${{ inputs.fail-on-findings }}

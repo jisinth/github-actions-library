@@ -1,0 +1,15 @@
+# Copy to .github/workflows/maven.yml in your Java repo.
+name: Maven CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    uses: jisinth/github-actions-library/.github/workflows/ci.yml@v1
+    with:
+      runtime: java
+      runtime-version: "21"
+      test-command: mvn -B verify

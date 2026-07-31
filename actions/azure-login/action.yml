@@ -1,0 +1,28 @@
+name: "Azure Login"
+description: "Authenticate to Azure via OIDC (no client secret)"
+author: "jisinth"
+
+branding:
+  icon: "cloud"
+  color: "blue"
+
+inputs:
+  client-id:
+    description: "Azure AD application (client) ID"
+    required: true
+  tenant-id:
+    description: "Azure AD tenant ID"
+    required: true
+  subscription-id:
+    description: "Azure subscription ID"
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Azure login
+      uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.2.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        tenant-id: ${{ inputs.tenant-id }}
+        subscription-id: ${{ inputs.subscription-id }}

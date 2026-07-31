@@ -1,0 +1,16 @@
+# Copy to .github/workflows/ci.yml in your Node.js repo.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    uses: jisinth/github-actions-library/.github/workflows/ci.yml@v1
+    with:
+      runtime: node
+      runtime-version: "20"
+      lint-command: npm run lint
+      test-command: npm test -- --coverage

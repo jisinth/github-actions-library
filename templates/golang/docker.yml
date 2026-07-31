@@ -1,0 +1,18 @@
+# Copy to .github/workflows/docker.yml in your Go repo.
+name: Docker
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    uses: jisinth/github-actions-library/.github/workflows/docker.yml@v1
+    with:
+      image-name: my-go-app
+      registry: ghcr
+      platforms: linux/amd64,linux/arm64

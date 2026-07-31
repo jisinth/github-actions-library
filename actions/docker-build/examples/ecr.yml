@@ -1,0 +1,25 @@
+name: Build and push to Amazon ECR
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jisinth/github-actions-library/actions/aws-login@v1
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: jisinth/github-actions-library/actions/docker-build@v1
+        with:
+          image-name: my-app
+          registry: ecr
+          registry-url: 123456789012.dkr.ecr.us-east-1.amazonaws.com

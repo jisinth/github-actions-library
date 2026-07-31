@@ -1,0 +1,57 @@
+name: "Slack Notification"
+description: "Send a formatted deployment/CI status message to a Slack channel via webhook"
+author: "jisinth"
+
+branding:
+  icon: "message-circle"
+  color: "green"
+
+inputs:
+  webhook-url:
+    description: "Slack incoming webhook URL"
+    required: true
+  status:
+    description: "success | failure | warning | info"
+    required: true
+  title:
+    description: "Message title (e.g. 'Deploy to production')"
+    required: true
+  message:
+    description: "Message body"
+    required: false
+    default: ""
+  channel:
+    description: "Override the webhook's default channel"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Send Slack message
+      shell: bash
+      run: |
+        case "${{ inputs.status }}" in
+          success) COLOR="#2eb886" ;;
+          failure) COLOR="#e01e5a" ;;
+          warning) COLOR="#daa038" ;;
+          *) COLOR="#439fe0" ;;
+        esac
+        PAYLOAD=$(cat <<EOF
+        {
+          $( [[ -n "${{ inputs.channel }}" ]] && echo "\"channel\": \"${{ inputs.channel }}\"," )
+          "attachments": [{
+            "color": "${COLOR}",
+            "title": "${{ inputs.title }}",
+            "text": "${{ inputs.message }}",
+            "fields": [
+              { "title": "Repository", "short": true, "value": "${{ github.repository }}" },
+              { "title": "Ref", "short": true, "value": "${{ github.ref_name }}" },
+              { "title": "Actor", "short": true, "value": "${{ github.actor }}" },
+              { "title": "Run", "short": true, "value": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" }
+            ]
+          }]
+        }
+        EOF
+        )
+        curl -sf -X POST -H 'Content-type: application/json' --data "${PAYLOAD}" "${{ inputs.webhook-url }}"

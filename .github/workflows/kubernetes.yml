@@ -1,0 +1,85 @@
+name: Kubernetes Deployment
+
+on:
+  workflow_call:
+    inputs:
+      cluster-type:
+        description: "aks | eks | gke"
+        type: string
+        required: true
+      cluster-name:
+        type: string
+        required: true
+      namespace:
+        type: string
+        required: true
+      deployment:
+        type: string
+        required: true
+      container:
+        type: string
+        required: true
+      image:
+        type: string
+        required: true
+      health-check-url:
+        type: string
+        required: false
+        default: ""
+    secrets:
+      role-to-assume:
+        required: false
+      azure-client-id:
+        required: false
+      azure-tenant-id:
+        required: false
+      azure-subscription-id:
+        required: false
+      gcp-workload-identity-provider:
+        required: false
+      gcp-service-account:
+        required: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - if: inputs.cluster-type == 'eks'
+        uses: jisinth/github-actions-library/actions/aws-login@v1
+        with:
+          role-to-assume: ${{ secrets.role-to-assume }}
+          aws-region: us-east-1
+      - if: inputs.cluster-type == 'eks'
+        run: aws eks update-kubeconfig --name "${{ inputs.cluster-name }}" --region us-east-1
+
+      - if: inputs.cluster-type == 'aks'
+        uses: jisinth/github-actions-library/actions/azure-login@v1
+        with:
+          client-id: ${{ secrets.azure-client-id }}
+          tenant-id: ${{ secrets.azure-tenant-id }}
+          subscription-id: ${{ secrets.azure-subscription-id }}
+      - if: inputs.cluster-type == 'aks'
+        run: az aks get-credentials --name "${{ inputs.cluster-name }}" --resource-group "${{ inputs.cluster-name }}-rg" --overwrite-existing
+
+      - if: inputs.cluster-type == 'gke'
+        uses: jisinth/github-actions-library/actions/gcp-login@v1
+        with:
+          workload-identity-provider: ${{ secrets.gcp-workload-identity-provider }}
+          service-account: ${{ secrets.gcp-service-account }}
+      - if: inputs.cluster-type == 'gke'
+        run: gcloud container clusters get-credentials "${{ inputs.cluster-name }}" --zone us-central1-a
+
+      - uses: jisinth/github-actions-library/actions/kubernetes-deploy@v1
+        with:
+          cluster-type: ${{ inputs.cluster-type }}
+          cluster-name: ${{ inputs.cluster-name }}
+          namespace: ${{ inputs.namespace }}
+          deployment: ${{ inputs.deployment }}
+          container: ${{ inputs.container }}
+          image: ${{ inputs.image }}
+          health-check-url: ${{ inputs.health-check-url }}

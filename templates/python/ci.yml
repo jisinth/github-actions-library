@@ -1,0 +1,16 @@
+# Copy to .github/workflows/ci.yml in your Python repo.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    uses: jisinth/github-actions-library/.github/workflows/ci.yml@v1
+    with:
+      runtime: python
+      runtime-version: "3.12"
+      lint-command: ruff check .
+      test-command: pytest --cov

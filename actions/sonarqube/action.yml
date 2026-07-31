@@ -1,0 +1,59 @@
+name: "SonarQube Analysis"
+description: "Run SonarQube/SonarCloud analysis and enforce the quality gate"
+author: "jisinth"
+
+branding:
+  icon: "check-circle"
+  color: "blue"
+
+inputs:
+  sonar-host-url:
+    description: "SonarQube server URL (omit for SonarCloud)"
+    required: false
+    default: ""
+  sonar-token:
+    description: "SonarQube/SonarCloud authentication token"
+    required: true
+  project-key:
+    description: "Sonar project key"
+    required: true
+  organization:
+    description: "SonarCloud organization key (SonarCloud only)"
+    required: false
+    default: ""
+  quality-gate-wait:
+    description: "Wait for and enforce the quality gate result"
+    required: false
+    default: "true"
+  extra-args:
+    description: "Additional sonar-scanner CLI args"
+    required: false
+    default: ""
+
+outputs:
+  quality-gate-status:
+    description: "PASSED | FAILED | NONE"
+    value: ${{ steps.gate.outputs.quality-gate-status }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: SonarQube/SonarCloud Scan
+      uses: SonarSource/sonarqube-scan-action@aa494459d7c39c106cc77b166de8b4250a32bb97 # v4.2.1
+      env:
+        SONAR_TOKEN: ${{ inputs.sonar-token }}
+        SONAR_HOST_URL: ${{ inputs.sonar-host-url }}
+      with:
+        args: >
+          -Dsonar.projectKey=${{ inputs.project-key }}
+          ${{ inputs.organization != '' && format('-Dsonar.organization={0}', inputs.organization) || '' }}
+          ${{ inputs.extra-args }}
+
+    - name: Quality Gate
+      id: gate
+      if: inputs.quality-gate-wait == 'true'
+      uses: SonarSource/sonarqube-quality-gate-action@dc2f7b0dd95544cd550de3028f89193a76135ba0 # v1.1.0
+      timeout-minutes: 5
+      env:
+        SONAR_TOKEN: ${{ inputs.sonar-token }}
+        SONAR_HOST_URL: ${{ inputs.sonar-host-url }}

@@ -1,0 +1,30 @@
+name: Helm deploy
+on:
+  push:
+    branches: [main]
+    paths: ["charts/my-app/**"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jisinth/github-actions-library/actions/aws-login@v1
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - run: aws eks update-kubeconfig --name my-cluster --region us-east-1
+
+      - uses: jisinth/github-actions-library/actions/helm-deploy@v1
+        with:
+          chart-path: charts/my-app
+          release-name: my-app
+          namespace: production
+          values-file: charts/my-app/values-prod.yaml
+          set-values: image.tag=${{ github.sha }}

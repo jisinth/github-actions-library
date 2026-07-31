@@ -1,0 +1,30 @@
+# Full example: build, push to ACR, deploy to an existing AKS cluster.
+name: Deploy to AKS
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+  packages: write
+
+jobs:
+  cd:
+    uses: jisinth/github-actions-library/.github/workflows/cd.yml@v1
+    with:
+      image-name: my-app
+      registry: acr
+      registry-url: myregistry.azurecr.io
+      cluster-type: aks
+      cluster-name: my-aks-cluster
+      namespace: production
+      deployment: my-app
+      container: my-app
+      health-check-url: https://my-app.internal/healthz
+    secrets:
+      azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+      azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+      azure-subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}

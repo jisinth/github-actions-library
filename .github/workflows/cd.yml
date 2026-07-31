@@ -1,0 +1,95 @@
+name: CD Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        type: string
+        required: true
+      registry:
+        type: string
+        required: true
+      registry-url:
+        type: string
+        required: false
+        default: ""
+      cluster-type:
+        type: string
+        required: true
+      cluster-name:
+        type: string
+        required: true
+      namespace:
+        type: string
+        required: true
+      deployment:
+        type: string
+        required: true
+      container:
+        type: string
+        required: true
+      health-check-url:
+        type: string
+        required: false
+        default: ""
+    secrets:
+      registry-username:
+        required: false
+      registry-password:
+        required: false
+      role-to-assume:
+        required: false
+      azure-client-id:
+        required: false
+      azure-tenant-id:
+        required: false
+      azure-subscription-id:
+        required: false
+      gcp-workload-identity-provider:
+        required: false
+      gcp-service-account:
+        required: false
+      slack-webhook-url:
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  build:
+    uses: jisinth/github-actions-library/.github/workflows/docker.yml@v1
+    with:
+      image-name: ${{ inputs.image-name }}
+      registry: ${{ inputs.registry }}
+      registry-url: ${{ inputs.registry-url }}
+    secrets:
+      registry-username: ${{ secrets.registry-username }}
+      registry-password: ${{ secrets.registry-password }}
+
+  deploy:
+    needs: build
+    uses: jisinth/github-actions-library/.github/workflows/kubernetes.yml@v1
+    with:
+      cluster-type: ${{ inputs.cluster-type }}
+      cluster-name: ${{ inputs.cluster-name }}
+      namespace: ${{ inputs.namespace }}
+      deployment: ${{ inputs.deployment }}
+      container: ${{ inputs.container }}
+      image: ${{ needs.build.outputs.image-ref }}
+      health-check-url: ${{ inputs.health-check-url }}
+    secrets: inherit
+
+  notify:
+    needs: [build, deploy]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: jisinth/github-actions-library/actions/slack-notification@v1
+        if: secrets.slack-webhook-url != ''
+        with:
+          webhook-url: ${{ secrets.slack-webhook-url }}
+          status: ${{ needs.deploy.result == 'success' && 'success' || 'failure' }}
+          title: "CD pipeline for ${{ inputs.image-name }}"
+          message: "Deploy to ${{ inputs.namespace }}/${{ inputs.cluster-name }}: ${{ needs.deploy.result }}"

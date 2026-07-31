@@ -1,0 +1,16 @@
+name: Notify Slack on deploy
+on:
+  workflow_run:
+    workflows: ["CD"]
+    types: [completed]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: jisinth/github-actions-library/actions/slack-notification@v1
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}
+          status: ${{ github.event.workflow_run.conclusion == 'success' && 'success' || 'failure' }}
+          title: "Deployment ${{ github.event.workflow_run.conclusion }}"
+          message: "CD pipeline finished for ${{ github.repository }}"

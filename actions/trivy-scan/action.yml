@@ -1,0 +1,96 @@
+name: "Security Scan"
+description: "Run Trivy (image/filesystem), Gitleaks (secrets), Checkov (IaC), and Grype (SBOM) scans and upload results as SARIF"
+author: "jisinth"
+
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  scan-type:
+    description: "fs | image | config (passed to Trivy)"
+    required: false
+    default: "fs"
+  image-ref:
+    description: "Image ref to scan when scan-type=image"
+    required: false
+    default: ""
+  scan-path:
+    description: "Path to scan when scan-type=fs or config"
+    required: false
+    default: "."
+  severity:
+    description: "Comma-separated severities to report"
+    required: false
+    default: "CRITICAL,HIGH"
+  fail-on-findings:
+    description: "Fail the job if findings at or above 'severity' are present"
+    required: false
+    default: "true"
+  run-gitleaks:
+    description: "Run Gitleaks secrets scan"
+    required: false
+    default: "true"
+  run-checkov:
+    description: "Run Checkov IaC scan"
+    required: false
+    default: "true"
+  run-grype:
+    description: "Run Grype SBOM/dependency scan"
+    required: false
+    default: "true"
+
+outputs:
+  sarif-path:
+    description: "Path to the combined SARIF report uploaded to GitHub code scanning"
+    value: ${{ steps.locate.outputs.sarif-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Trivy scan
+      uses: aquasecurity/trivy-action@0.28.0
+      with:
+        scan-type: ${{ inputs.scan-type }}
+        image-ref: ${{ inputs.image-ref }}
+        scan-ref: ${{ inputs.scan-path }}
+        severity: ${{ inputs.severity }}
+        format: sarif
+        output: trivy-results.sarif
+        exit-code: ${{ inputs.fail-on-findings == 'true' && '1' || '0' }}
+
+    - name: Gitleaks scan
+      if: inputs.run-gitleaks == 'true'
+      uses: gitleaks/gitleaks-action@44c470bcb6072d573e79b070a353b678a8ec8ac # v2.3.7
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+
+    - name: Checkov scan
+      if: inputs.run-checkov == 'true'
+      uses: bridgecrewio/checkov-action@e29e546b60ba7cf5a4f4beabb579602aae1ba735 # v12.2946.0
+      with:
+        directory: ${{ inputs.scan-path }}
+        output_format: sarif
+        output_file_path: checkov-results.sarif
+        soft_fail: ${{ inputs.fail-on-findings != 'true' }}
+
+    - name: Grype scan
+      if: inputs.run-grype == 'true'
+      uses: anchore/scan-action@3343887d815d7b07465f6fdcd395bd66508d486a # v5.3.0
+      id: grype
+      with:
+        path: ${{ inputs.scan-path }}
+        fail-build: ${{ inputs.fail-on-findings }}
+        severity-cutoff: high
+        output-format: sarif
+
+    - name: Locate SARIF report
+      id: locate
+      shell: bash
+      run: echo "sarif-path=trivy-results.sarif" >> "$GITHUB_OUTPUT"
+
+    - name: Upload SARIF to code scanning
+      if: always()
+      uses: github/codeql-action/upload-sarif@dd746615b3b9d728a6a37ca2045b68ca76d4841a # v3.27.5
+      with:
+        sarif_file: trivy-results.sarif
